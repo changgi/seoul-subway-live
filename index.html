@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>서울 지하철 실시간 열차 위치 | 9개 호선 435역 한 화면</title>
+    <meta
+      name="description"
+      content="서울 지하철 1~9호선 435개 역을 실좌표로 그리고, 열차 위치·진행 방향·종착역을 한 화면에서 봅니다. 출발역과 도착역을 고르면 노선을 따라 가는 여행 애니메이션이 재생됩니다."
+    />
+    <meta name="theme-color" content="#0b1017" />
+    <meta name="color-scheme" content="dark" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="서울 지하철 실시간 열차 위치" />
+    <meta
+      property="og:description"
+      content="9개 호선 435역 · 열차 위치와 진행 방향 · 출발역에서 도착역까지 여행 애니메이션"
+    />
+    <meta property="og:locale" content="ko_KR" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1017'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%2340e0d0' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%2340e0d0'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="assets/app.css" />
+    <script src="assets/lines.js" defer></script>
+    <script src="assets/app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#map-panel">지도로 바로 가기</a>
+
+    <header class="top">
+      <div class="top__brand">
+        <span class="top__mark" aria-hidden="true">S</span>
+        <div>
+          <h1>서울 지하철 실시간 열차 위치</h1>
+          <p class="top__sub">9개 호선 · <span id="stat-stations">435</span>역 · <span id="stat-length">—</span>km</p>
+        </div>
+      </div>
+      <div class="top__right">
+        <span class="mode" id="mode-pill" data-mode="sim">
+          <span class="mode__dot" aria-hidden="true"></span>
+          <span id="mode-text">시뮬레이션</span>
+        </span>
+        <span class="clock" id="clock" aria-live="off">--:--:--</span>
+        <a class="ghost-link" href="https://github.com/changgi/seoul-subway-live" target="_blank" rel="noopener"
+          >저장소 ↗</a
+        >
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="map-panel" id="map-panel" aria-labelledby="map-title">
+        <h2 class="sr-only" id="map-title">노선도</h2>
+        <div class="map-toolbar">
+          <div class="chips" id="line-chips" role="group" aria-label="호선 표시"></div>
+          <div class="map-tools">
+            <label class="search">
+              <span class="search__label">역 찾기</span>
+              <input id="station-search" list="station-list" type="search" placeholder="예: 서울역, 강남" autocomplete="off" />
+              <datalist id="station-list"></datalist>
+            </label>
+            <button type="button" class="tool" id="fit" title="전체 노선 보기">전체</button>
+            <button type="button" class="tool" id="zoom-in" aria-label="확대">＋</button>
+            <button type="button" class="tool" id="zoom-out" aria-label="축소">－</button>
+          </div>
+        </div>
+
+        <div class="map-stage" id="stage">
+          <svg id="metro" viewBox="0 0 1000 1000" role="img" aria-label="서울 지하철 노선도와 열차 위치">
+            <defs>
+              <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+                <feGaussianBlur stdDeviation="4" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+            <g id="viewport">
+              <g id="layer-lines"></g>
+              <g id="layer-stations"></g>
+              <g id="layer-labels"></g>
+              <g id="layer-train"></g>
+              <g id="layer-trains"></g>
+            </g>
+          </svg>
+          <div class="hud" id="hud" aria-hidden="true"></div>
+        </div>
+        <p class="map-note" id="map-note">
+          좌표는 공개 역 좌표(2015 스냅샷 + 9호선 3단계)로 그린 <strong>실측 위치도</strong>입니다. 노선도식
+          도식도가 아니어서 역 간격이 실제 거리와 같습니다. 확대하면 역 이름이 함께 나옵니다.
+        </p>
+      </section>
+
+      <aside class="rail">
+        <section class="card travel" aria-labelledby="travel-title">
+          <div class="card__head">
+            <h2 id="travel-title">여행 모드</h2>
+            <button type="button" class="link-btn" id="travel-swap" aria-label="출발역과 도착역 바꾸기">⇅ 바꾸기</button>
+          </div>
+          <div class="travel__fields">
+            <label>
+              <span>출발역</span>
+              <input id="from" list="station-list" type="search" placeholder="서울역" autocomplete="off" />
+            </label>
+            <label>
+              <span>도착역</span>
+              <input id="to" list="station-list" type="search" placeholder="강남" autocomplete="off" />
+            </label>
+          </div>
+          <div class="travel__speed">
+            <label for="speed">속도 <b id="speed-label">60×</b></label>
+            <input id="speed" type="range" min="1" max="120" step="1" value="60" />
+          </div>
+          <div class="travel__actions">
+            <button type="button" class="primary" id="travel-start">여행 시작</button>
+            <button type="button" class="tool" id="travel-pov" aria-pressed="false">1인칭</button>
+            <button type="button" class="tool" id="travel-stop" disabled>정지</button>
+          </div>
+          <p class="travel__info" id="travel-info" role="status">출발역과 도착역을 고르면 경로·환승·예상 시간이 나옵니다.</p>
+          <button type="button" class="link-btn" id="travel-share">🔗 이 여정 링크 복사</button>
+        </section>
+
+        <section class="card" aria-labelledby="live-title">
+          <div class="card__head">
+            <h2 id="live-title">열차 현황</h2>
+            <span class="count" id="train-count">0대</span>
+          </div>
+          <div class="segmented" id="live-filter" role="group" aria-label="열차 목록 호선">
+            <button type="button" data-filter="all" aria-pressed="true">전체</button>
+            <button type="button" data-filter="2" aria-pressed="false">2호선</button>
+            <button type="button" data-filter="9" aria-pressed="false">9호선</button>
+          </div>
+          <ul class="trains" id="train-list"></ul>
+          <p class="hint" id="live-hint">
+            열차 위치는 시뮬레이션입니다. 서울시 API는 HTTP 전용이라 HTTPS 사이트에서 직접 부를 수 없어, 서버리스
+            프록시를 붙였을 때만 실시간으로 바뀝니다(README 3절).
+          </p>
+        </section>
+
+        <section class="card" aria-labelledby="legend-title">
+          <div class="card__head"><h2 id="legend-title">읽는 법</h2></div>
+          <ul class="legend">
+            <li><span class="dot dot--up" aria-hidden="true"></span> 상행·내선 (종착역 방향)</li>
+            <li><span class="dot dot--down" aria-hidden="true"></span> 하행·외선</li>
+            <li><span class="dot dot--ring" aria-hidden="true"></span> 환승역(2개 이상 노선)</li>
+            <li><span class="dot dot--me" aria-hidden="true"></span> 여행 중인 열차</li>
+          </ul>
+        </section>
+      </aside>
+    </main>
+
+    <section class="section" id="about">
+      <div class="wrap two">
+        <div>
+          <h2>이 화면이 하는 일</h2>
+          <p>
+            2026-07-15 세션에서 만든 「서울 지하철 실시간 열차 위치 대시보드」를 다시 세웠습니다. 원본은 서울시
+            노선도 SVG 위에 414개 역 좌표를 얹고, 열차 마커·여행 애니메이션·1인칭 시점을 얹는 단일 HTML이었습니다.
+            SVG 파일이 백업에 없어, 같은 역할을 하는 <strong>실좌표 노선 데이터</strong>를 공개 GeoJSON으로 다시
+            만들고(435역), 그 위에 열차·여행 모드를 새로 구현했습니다.
+          </p>
+          <p>
+            노선을 따라 움직이는 마커, 출발역에서 도착역까지 아래에서 위로 흐르는 1인칭 시점, 속도 조절
+            (1~120배), 공유 링크(<code>?from=서울역&amp;to=강남&amp;speed=60</code>)까지 원 세션의 요구를 그대로
+            담았습니다.
+          </p>
+        </div>
+        <div>
+          <h2>데이터와 한계</h2>
+          <ul class="limits">
+            <li><strong>실시간 열차</strong> — 서울시 <code>realtimePosition</code>은 HTTP 전용이라 HTTPS 페이지에서 직접 호출이 차단됩니다. 저장소의 <code>api/subway.js</code>를 함수로 배포하면 실시간으로 전환되고, 기본 정적 배포는 시뮬레이션으로 동작합니다.</li>
+            <li><strong>노선 범위</strong> — 1~8호선은 2015 스냅샷, 9호선은 3단계(중앙보훈병원)까지입니다. 이후 개통·연장 구간은 데이터에 없습니다.</li>
+            <li><strong>소요 시간</strong> — 역 간 2.1분 가정으로 계산한 추정치이며 실제 시각표가 아닙니다.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="wrap foot">
+        <div>
+          <h3>서울 지하철 실시간 열차 위치</h3>
+          <p>노선·역 좌표는 공개 GeoJSON 스냅샷과 공개 자료로 재구성했습니다. 열차 위치 API는 서울 열린데이터광장의 실시간 지하철 위치정보를 씁니다.</p>
+        </div>
+        <div>
+          <h3>바로 가기</h3>
+          <ul>
+            <li><a href="#map-panel">노선도</a></li>
+            <li><a href="#about">데이터·한계</a></li>
+            <li><a href="https://github.com/changgi/seoul-subway-live" target="_blank" rel="noopener">저장소</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>고지</h3>
+          <p>열차 위치는 배포 방식에 따라 시뮬레이션이거나 25초 캐시된 실시간입니다. 화면 상단 배지가 현재 모드를 표시합니다.</p>
+          <p>MIT License</p>
+        </div>
+      </div>
+      <div class="wrap foot-bottom">
+        <span>데이터 재생성 <code>python3 tools/build_lines.py</code></span>
+        <span id="foot-stamp">2026-12-08 재구축</span>
+      </div>
+    </footer>
+  </body>
+</html>
