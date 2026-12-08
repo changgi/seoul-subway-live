@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://seoul-subway-live.archives.ai.kr/sitemap.xml
