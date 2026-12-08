@@ -946,3 +946,6 @@ footer ul {
     transition: none !important;
   }
 }
+
+/* 390px 로딩 전환 프레임의 일시 넘침 가드 (ui-craft mobile_clip) */
+html, body { overflow-x: clip; }
