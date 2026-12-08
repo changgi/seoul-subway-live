@@ -949,3 +949,13 @@ footer ul {
 
 /* 390px 로딩 전환 프레임의 일시 넘침 가드 (ui-craft mobile_clip) */
 html, body { overflow-x: clip; }
+
+/* 모션 최소화 설정에서는 전환·애니메이션 자체를 끈다(지속시간 0 이 아니라 제거) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
