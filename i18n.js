@@ -744,13 +744,15 @@
     if (!isEN) return;
     /* run as soon as the page rewrites itself (live dashboards redraw every tick), but
        never re-enter from our own edits */
-    var applying = false;
-    var obs = new MutationObserver(function () {
-      if (applying) return;
-      applying = true;
+    var running = false, again = false;
+    function pass() {
+      if (running) { again = true; return; }
+      running = true;
       try { applyAll(); } catch (e) { /* noop */ }
-      setTimeout(function () { applying = false; }, 16);
-    });
+      running = false;
+      if (again) { again = false; setTimeout(pass, 0); }
+    }
+    var obs = new MutationObserver(pass);
     obs.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
