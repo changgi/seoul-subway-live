@@ -762,7 +762,21 @@
       timer = null;
       try { applyAll(); } catch (e) { /* noop */ }
     }
-    function schedule() { if (!timer) timer = setTimeout(pass, 0); }
+    var eager = ds.eager === '1';
+    var raf = null;
+    function schedule() {
+      if (eager) {
+        /* a dashboard that redraws every second: translate just before the next paint, so the
+           Korean frame never reaches the screen and the observer cannot spin on itself */
+        if (raf) return;
+        raf = requestAnimationFrame(function () {
+          raf = null;
+          try { applyAll(); } catch (e) { /* noop */ }
+        });
+        return;
+      }
+      if (!timer) timer = setTimeout(pass, 0);
+    }
     var obs = new MutationObserver(schedule);
     obs.observe(document.body, { childList: true, subtree: true, characterData: true });
     var sweeps = 0;
